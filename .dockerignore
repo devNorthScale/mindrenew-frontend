@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/**
+!web/
+!web/**
+!content/
+!content/**

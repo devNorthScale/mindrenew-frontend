@@ -1,0 +1,43 @@
+{
+  "image": "img/recipe.jpg",
+  "homeImage": "img/hero.jpg",
+  "dose": "1 level teaspoon (5 mL)",
+  "batchNote": "One batch is planned for about 30 days. You don’t need to prepare it every day. Take 1 level teaspoon (5 mL) daily.",
+  "ingredients": [
+    { "name": "Natural honey", "measure": "28 1/2 tsp", "image": "img/honey.jpg" },
+    { "name": "Ground cinnamon", "measure": "1.15 tsp", "image": "img/cinnamon.jpg" },
+    { "name": "Fine pink salt", "measure": "1/12 tsp", "image": "img/salt.jpg" }
+  ],
+  "note": "1 tsp = 5 mL · Use level measuring spoons.",
+  "steps": [
+    {
+      "title": "Mix the ingredients",
+      "measure": "Cinnamon · approx. 1.15 tsp",
+      "heading": "Add the cinnamon to the honey.",
+      "text": "Stir thoroughly until the mixture is evenly combined, with no dry pockets of cinnamon.",
+      "image": "img/step-1.jpg"
+    },
+    {
+      "title": "Let it chill",
+      "measure": "Refrigerator · 15 minutes",
+      "heading": "Refrigerate the mixture.",
+      "text": "Cover and refrigerate for 15 minutes.",
+      "image": "img/step-2.jpg",
+      "timerMinutes": 15
+    },
+    {
+      "title": "Add the salt",
+      "measure": "Fine pink salt · approx. 1/12 tsp",
+      "heading": "Add the pink salt.",
+      "text": "Sprinkle the salt over the mixture and stir again until it is fully blended.",
+      "image": "img/step-3.jpg"
+    },
+    {
+      "title": "Store your batch",
+      "measure": "Clean container with a lid",
+      "heading": "Transfer to a clean, closed container.",
+      "text": "Move the mixture to a clean container, close the lid, and keep it ready for your daily routine.",
+      "image": "img/step-4.jpg"
+    }
+  ]
+}
