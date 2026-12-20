@@ -1,4 +1,4 @@
-# MindRenew: testa em todo push e pull request; a cada push na main sobe para o servidor dos info produtos.
+# MindRenew: testa em todo push e pull request. O deploy para o servidor dos info produtos roda por "Run workflow" (manual).
 #
 # Secrets do repositório (Settings → Secrets and variables → Actions), criados por quem é administrador do repositório:
 #   MR_SSH_KEY      chave privada SÓ deste deploy (ed25519, sem senha); a pública fica no authorized_keys do servidor
@@ -42,7 +42,9 @@ jobs:
 
   deploy:
     needs: testes
-    if: github.event_name != 'pull_request'
+    # Só manual por enquanto: o servidor não aceita SSH vindo do GitHub (a porta 22 é filtrada pelo firewall).
+    # Quando houver um caminho de acesso, troque por: github.event_name != 'pull_request'.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

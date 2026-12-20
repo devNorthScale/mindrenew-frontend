@@ -113,3 +113,14 @@ data/uploads/         fotos dos usuários (criada sozinha, fora do git)
 - Painel interno de suporte (por enquanto, a linha de comando).
 - Telas internas dos três serviços, lembretes e notificações.
 - Termos de uso e política de privacidade.
+
+## Deploy (GitHub Actions)
+
+`.github/workflows/deploy.yml`: todo push e pull request roda os testes. O deploy para o servidor roda pelo botão "Run workflow" (manual) e:
+
+1. guarda o código atual (`/root/mindrenew-codigo-antes-*.tgz`), a imagem atual (`mindrenew-original:anterior`) e roda o backup do banco;
+2. envia só `src/`, `web/`, `content/`, `package*.json`, `Dockerfile` e `.dockerignore` para `/opt/mindrenew` (não toca em `.env`, `data/` nem em outros apps);
+3. recria só o contêiner `mindrenew-original` e confere a saúde e o endereço público; se falhar, volta sozinho para a imagem e o código anteriores.
+
+Secrets do repositório: `MR_SSH_KEY`, `MR_HOST` e `MR_KNOWN_HOSTS`. **Pendência:** o firewall do servidor não deixa o GitHub chegar na porta 22 (o deploy da primeira tentativa deu "Connection timed out"), por isso o deploy automático a cada push ainda não está ligado.
+
