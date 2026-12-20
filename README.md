@@ -63,7 +63,7 @@ No login, quem ainda não tem acesso é conferido no SendTrace na hora, para cob
 - A tela reduz cada foto para no máximo 1280 px (512 px na de perfil) e regrava em JPG antes de enviar, o que também tira os dados embutidos pela câmera, como o local. O servidor aceita só JPG, PNG e WebP, reconhecidos pelo conteúdo, com até 3 MB.
 - O limite é de 2 fotos por registro diário (`PHOTOS_PER_DAY` em `src/service.ts`): as fotos são o diário pessoal do cliente, e a empresa não as vê. Registros feitos antes dessa mudança mantêm as fotos que já tinham.
 - Cada foto fica em torno de 150 a 400 KB. Com muitos usuários enviando fotos todos os dias o disco enche: acompanhe com `du -sh data/uploads` e `df -h`.
-- O backup automático (`deploy/backup.sh`) copia só o banco. As fotos ainda não entram em backup nenhum.
+- O backup automático (`deploy/backup.sh`, todo dia às 03:15 no servidor) copia o banco e, desde 20/12/2026, as fotos (`uploads-*.tgz`), com 14 dias de guarda em `/var/backups/mindrenew`. Os backups ficam no próprio servidor: falta enviar uma cópia para fora dele.
 
 ## Mudanças no banco
 
