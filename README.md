@@ -114,70 +114,13 @@ data/uploads/         fotos dos usuários (criada sozinha, fora do git)
 - Telas internas dos três serviços, lembretes e notificações.
 - Termos de uso e política de privacidade.
 
-## Painel de info produtos
+## Deploy (GitHub Actions)
 
-O mesmo contêiner atende o app dos clientes e o painel interno da equipe, em hosts diferentes:
+`.github/workflows/deploy.yml`: todo push e pull request roda os testes. O deploy para o servidor roda pelo botão "Run workflow" (manual) e:
 
-| Quem | Endereço | O que é |
-|---|---|---|
-| Clientes | `access.appmindrenew.com` | o app |
-| Equipe | `info.thenorthscales.com/admin` | o painel (só existe no host de `ADMIN_HOST`; em qualquer outro host `/admin` dá 404) |
+1. guarda o código atual (`/root/mindrenew-codigo-antes-*.tgz`), a imagem atual (`mindrenew-original:anterior`) e roda o backup do banco;
+2. envia só `src/`, `web/`, `content/`, `package*.json`, `Dockerfile` e `.dockerignore` para `/opt/mindrenew` (não toca em `.env`, `data/` nem em outros apps);
+3. recria só o contêiner `mindrenew-original` e confere a saúde e o endereço público; se falhar, volta sozinho para a imagem e o código anteriores.
 
-O painel **só lê** o que o app guarda e cadastra o catálogo. Abas:
+Secrets do repositório: `MR_SSH_KEY`, `MR_HOST` e `MR_KNOWN_HOSTS`. **Pendência:** o firewall do servidor não deixa o GitHub chegar na porta 22 (o deploy da primeira tentativa deu "Connection timed out"), por isso o deploy automático a cada push ainda não está ligado.
 
-- **Catálogo:** os apps de info produto (MindRenew, NewLung e o app da Digistore), onde rodam (servidor, contêiner, porta), se respondem agora e se estão sendo medidos. Cada app de fora recebe uma chave de medição.
-- **Visão geral:** base com acesso, quem já entrou e quem nunca entrou, ativos em 7 dias, parados, dias registrados e séries por dia.
-- **Leads:** cada comprador com situação (comprou e nunca entrou, entrou sem registro, ativo, parado, sem acesso), datas, último uso, dias registrados, pontos e aparelho; exporta CSV.
-- **Perfil do lead:** sinais de uso, calendário dos dias registrados, horário de uso, telas que usa, onde mais clica, logins, preparos e últimas ações.
-- **Páginas:** visualizações, pessoas, tempo e rolagem por tela, mais o funil da jornada.
-- **Mapa de calor:** o app de verdade (em visualização só leitura, com a conta `PREVIEW_EMAIL`) com os toques por cima, por tela e por aparelho, e a lista dos elementos mais tocados.
-
-**Privacidade:** o painel nunca mostra o relato, as fotos, o peso nem as condições de saúde. A medição também não guarda nada digitado.
-
-### Administradores
-
-Ficam na tabela `admin_users` (senha com scrypt). Criar e trocar senha, no servidor:
-
-```
-docker exec -it mindrenew-original node --disable-warning=ExperimentalWarning src/cli.ts admin add email@empresa.com
-docker exec -it mindrenew-original node --disable-warning=ExperimentalWarning src/cli.ts admin passwd email@empresa.com
-docker exec -it mindrenew-original node --disable-warning=ExperimentalWarning src/cli.ts admin list
-```
-
-A senha gerada aparece uma vez. O login do painel aceita 8 tentativas a cada 10 minutos por IP e e-mail, a sessão dura 12 horas e o cookie vale só em `/admin`.
-
-### Medição de uso
-
-`web/track.js` roda dentro do app e envia para `POST /api/t` a tela aberta, o toque (elemento, texto do botão e posição), o tempo na tela e até onde a pessoa rolou. O servidor também grava login, acesso negado, registro do dia, preparo e questionário (`analytics_events`). Regras:
-
-- nunca vai texto digitado (campos, relato, e-mail); elementos dentro de `[data-private]` não têm o texto lido;
-- respeita "Do Not Track" do navegador;
-- a visualização do painel (`sessions.preview = 1`) não escreve nada e não mede;
-- eventos ficam por `ANALYTICS_KEEP_DAYS` dias; há teto global de eventos por minuto.
-
-A política de privacidade (`web/privacy.html`) descreve isso e **precisa de revisão jurídica**.
-
-**Medir outro app** (ex.: NewLung): gere a chave no Catálogo e coloque no HTML do app
-
-```html
-<script src="https://info.thenorthscales.com/track.js" data-endpoint="https://info.thenorthscales.com/api/t/ext" data-key="trk_..." data-auto="hash"></script>
-```
-
-`data-auto="hash"` (ou `path`) transforma cada troca de tela em uma visualização. A chave só grava eventos; vai no código da tela, então vale como identificação e não como segredo.
-
-### Limpeza de contas de outro produto
-
-`npm run account -- purge-legacy` mostra quantas contas suspensas de outra lista (origem `sendtrace`, que nunca entraram, registraram dia ou prepararam) dá para apagar; com `--apply` apaga. Sem `--apply` nada é apagado.
-
-## Deploy automático (GitHub Actions)
-
-`.github/workflows/deploy.yml`: todo push e pull request roda os testes; todo push na `main` que passa nos testes sobe para o servidor.
-
-1. Faz backup do código atual (`/root/mindrenew-codigo-antes-*.tgz`), guarda a imagem atual como `mindrenew-original:anterior` e roda o backup do banco.
-2. Envia só `src/`, `web/`, `content/`, `package*.json`, `Dockerfile` e `.dockerignore` para `/opt/mindrenew`. **Não toca** no `.env`, no banco, nas fotos nem em outros apps do servidor.
-3. Recria só o contêiner `mindrenew-original` (`docker compose -f /opt/mindrenew-digistore/compose.yaml up -d --build original`).
-4. Confere que ficou saudável e que `access.appmindrenew.com` responde. Se algo falhar, volta sozinho para a imagem e o código anteriores.
-
-Secrets do repositório (criados por um administrador do repositório): `MR_SSH_KEY` (chave privada só deste deploy), `MR_HOST` (IP do servidor) e `MR_KNOWN_HOSTS` (saída de `ssh-keyscan -t ed25519 <ip>`). A chave pública correspondente vai no `authorized_keys` do servidor.
-
-Mudança de `.env` ou de compose **não** vai pelo deploy: faça no servidor.
