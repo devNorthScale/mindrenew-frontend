@@ -5,7 +5,8 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ROOT } from './config.ts';
 import type { Config, Recipe } from './config.ts';
 import type { Db } from './db.ts';
-import { refreshBuyer } from './sendtrace.ts';
+import { registerStripeAccess } from './stripe-access.mjs';
+import { refreshBuyer, needsLookup, checkMindRenewLogin } from './sendtrace.ts';
 import {
   UserError,
   accessOf,
@@ -27,6 +28,7 @@ import {
   removePhoto,
   savePreferences,
   saveProfile,
+  setSubscription,
   setAvatar,
   setPrepStep,
   skipOnboarding,
@@ -142,15 +144,17 @@ export function buildApp(cfg: Config, db: Db, recipe: Recipe, clock: () => Date 
     attempts.set(req.ip, recent);
 
     const { email, timezone } = body<{ email?: unknown; timezone?: unknown }>(req);
-    // Quem ainda não tem acesso aqui pode ter comprado depois da última sincronização: confere no SendTrace.
-    // Se a consulta falhar, o login segue com o que o app já sabe.
-    if (cfg.sendtrace.key && cfg.sendtrace.product && !hasAccess(db, email, now)) {
+    const address = normalizeEmail(email);
+    const mindrenew = cfg.sendtrace.product === 'mindrenew';
+    if (cfg.sendtrace.key && cfg.sendtrace.product &&
+        (mindrenew ? needsLookup(db, address, now) : !hasAccess(db, address, now))) {
       try {
-        await refreshBuyer(cfg.sendtrace, db, normalizeEmail(email), fetchFn, now);
-      } catch (err) {
-        console.error(`SendTrace: consulta no login falhou (${(err as Error).message})`);
+        await refreshBuyer(cfg.sendtrace, db, address, fetchFn, now);
+      } catch {
+        console.error('SendTrace lookup failed. Keeping the last verified access state.');
       }
     }
+    if (mindrenew) checkMindRenewLogin(db, address);
     const session = login(db, email, timezone, now);
     reply.header('Set-Cookie', cookie(session.token, session.expiresAt));
     return { ok: true };
@@ -251,5 +255,6 @@ export function buildApp(cfg: Config, db: Db, recipe: Recipe, clock: () => Date 
     return { ok: true };
   });
 
+  registerStripeAccess(app, db, setSubscription, { request: fetchFn, clock: () => clock().getTime() });
   return app;
 }
