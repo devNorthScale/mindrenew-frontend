@@ -494,7 +494,9 @@ test('banco de versão anterior é atualizado ao abrir, sem perder dados', () =>
   assert.deepEqual({ ...db.prepare('SELECT local_date, points, note FROM checkins').get() }, { local_date: '2026-11-20', points: 100, note: null });
   assert.equal(db.prepare("SELECT status FROM subscriptions WHERE account_id = 1").get()!.status, 'active');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM checkin_photos').get()!.n, 0);
-  assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 1);
+  assert.equal(db.prepare('PRAGMA user_version').get()!.user_version, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('sessions') WHERE name = 'preview'").get()!.n, 1, 'sessions ganha a coluna preview');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('accounts') WHERE name = 'last_seen_at'").get()!.n, 1, 'accounts ganha last_seen_at');
   db.close();
 
   // Abrir de novo não reaplica nada.
@@ -504,5 +506,5 @@ test('banco de versão anterior é atualizado ao abrir, sem perder dados', () =>
 
   // Banco novo já nasce na versão atual.
   const fresh = openDb(':memory:');
-  assert.equal(fresh.prepare('PRAGMA user_version').get()!.user_version, 1);
+  assert.equal(fresh.prepare('PRAGMA user_version').get()!.user_version, 2);
 });

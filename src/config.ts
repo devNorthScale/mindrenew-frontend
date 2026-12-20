@@ -17,6 +17,19 @@ export interface Config {
   supportEmail: string;
   seedEmails: string[];
   sendtrace: SendTraceConfig;
+  admin: AdminConfig;
+}
+
+/** Painel de info produtos: onde ele atende, qual conta alimenta a visualização das telas e o que é conta de teste. */
+export interface AdminConfig {
+  /** Host que atende o painel (ex.: info.thenorthscales.com). Vazio = painel desligado. */
+  host: string;
+  /** Conta usada na visualização das telas com o mapa de calor. Precisa existir e ter acesso ativo. */
+  previewEmail: string;
+  /** Domínios de e-mail tratados como teste (ficam fora das contagens por padrão). */
+  testDomains: string[];
+  /** Quantos dias de eventos de uso guardar. */
+  keepDays: number;
 }
 
 /** Ligação com o SendTrace, de onde vem a lista de compradores. Sem `key` ou sem `product`, a sincronização fica desligada. */
@@ -39,6 +52,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: env.TRUST_PROXY === '1',
     supportEmail: env.SUPPORT_EMAIL || 'support@example.com',
     seedEmails: (env.SEED_EMAILS || '').split(',').map((e) => e.trim()).filter(Boolean),
+    admin: {
+      host: (env.ADMIN_HOST || '').trim().toLowerCase(),
+      previewEmail: (env.PREVIEW_EMAIL || 'mindrenew-teste04@example.com').trim().toLowerCase(),
+      testDomains: (env.TEST_EMAIL_DOMAINS || 'example.com,example.invalid').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
+      keepDays: Math.max(30, Number(env.ANALYTICS_KEEP_DAYS) || 365),
+    },
     sendtrace: {
       url: (env.SENDTRACE_URL || 'https://sendtrace.thenorthscales.com').replace(/\/+$/, ''),
       key: env.SENDTRACE_KEY || env.SENDTRACE_COMPRADORES_KEY || '',

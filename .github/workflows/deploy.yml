@@ -1,0 +1,108 @@
+# MindRenew: testa em todo push e pull request; a cada push na main sobe para o servidor dos info produtos.
+#
+# Secrets do repositório (Settings → Secrets and variables → Actions), criados por quem é administrador do repositório:
+#   MR_SSH_KEY      chave privada SÓ deste deploy (ed25519, sem senha); a pública fica no authorized_keys do servidor
+#   MR_HOST         IP do servidor (179.66.159.4)
+#   MR_KNOWN_HOSTS  saída de:  ssh-keyscan -t ed25519 179.66.159.4
+#
+# O que o deploy faz e o que NÃO faz:
+#   - envia só src/, web/, content/, package*.json, Dockerfile e .dockerignore para /opt/mindrenew
+#   - NÃO toca no .env, no banco nem nas fotos (data/), nem em outros apps do servidor
+#   - antes de trocar, guarda o código atual em /root/mindrenew-codigo-antes-*.tgz, a imagem atual como mindrenew-original:anterior e roda o backup do banco
+#   - recria só o contêiner "original" (mindrenew-original) e confere que ficou saudável e respondendo
+#   - se qualquer passo falhar, volta sozinho para a imagem e o código anteriores
+name: Deploy MindRenew
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-mindrenew
+  cancel-in-progress: false
+
+env:
+  DIR: /opt/mindrenew
+  COMPOSE: /opt/mindrenew-digistore/compose.yaml
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  deploy:
+    needs: testes
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chave SSH
+        env:
+          KEY: ${{ secrets.MR_SSH_KEY }}
+          KNOWN: ${{ secrets.MR_KNOWN_HOSTS }}
+          HOST: ${{ secrets.MR_HOST }}
+        run: |
+          test -n "$KEY" && test -n "$KNOWN" && test -n "$HOST" || { echo "::error::Faltam os secrets MR_SSH_KEY, MR_KNOWN_HOSTS e MR_HOST (veja o topo deste arquivo)"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/mr && chmod 600 ~/.ssh/mr
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh-keygen -y -f ~/.ssh/mr > /dev/null || { echo "::error::MR_SSH_KEY inválida (refazer o secret com a chave privada inteira)"; exit 1; }
+          echo "SSH=ssh -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=20 -i $HOME/.ssh/mr root@$HOST" >> "$GITHUB_ENV"
+
+      - name: Backup do código atual e do banco
+        id: backup
+        run: |
+          $SSH "set -e; B=/root/mindrenew-codigo-antes-\$(date +%Y%m%d-%H%M%S).tgz
+            cd $DIR && tar czf \$B --ignore-failed-read src web content package.json package-lock.json Dockerfile .dockerignore
+            echo \$B > /root/mindrenew-ultimo-backup; echo \"código guardado em \$B\"
+            ls -1t /root/mindrenew-codigo-antes-*.tgz | tail -n +21 | xargs -r rm -f
+            docker tag mindrenew-original:local mindrenew-original:anterior
+            echo \"imagem atual guardada como mindrenew-original:anterior\"
+            /usr/local/bin/mindrenew-backup"
+
+      - name: Enviar o código (não toca em .env, data/ nem node_modules)
+        run: |
+          tar -czf - src web content package.json package-lock.json Dockerfile .dockerignore \
+            | $SSH "set -e; cd $DIR; rm -rf src web content; tar -xzf - --no-same-owner; echo ${GITHUB_SHA::7} > $DIR/VERSAO; echo enviado ${GITHUB_SHA::7}"
+
+      - name: Build e subida (só o contêiner do MindRenew)
+        run: |
+          $SSH "cd /opt/mindrenew-digistore && docker compose -f $COMPOSE up -d --build original 2>&1 | tail -8"
+
+      - name: Conferência (contêiner saudável e respondendo)
+        id: confere
+        run: |
+          $SSH 'for i in $(seq 1 30); do
+                  s=$(docker inspect -f "{{.State.Health.Status}}" mindrenew-original 2>/dev/null)
+                  [ "$s" = healthy ] && break; sleep 4
+                done
+                echo "contêiner: $s"; [ "$s" = healthy ] || { docker logs --tail 30 mindrenew-original; exit 1; }'
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://access.appmindrenew.com/api/config); [ "$code" = 200 ] && break; sleep 3
+          done
+          echo "access.appmindrenew.com/api/config: $code"; [ "$code" = 200 ] || exit 1
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 https://access.appmindrenew.com/); echo "access.appmindrenew.com/: $code"; [ "$code" = 200 ] || exit 1
+
+      - name: Voltar para a versão anterior (se algo falhou)
+        if: failure() && steps.backup.outcome == 'success'
+        run: |
+          # A imagem anterior volta primeiro (não depende do código em disco); o código em disco volta junto, no que existia.
+          $SSH 'set -e; B=$(cat /root/mindrenew-ultimo-backup); cd /opt/mindrenew; rm -rf src web content
+            tar xzf $B -C /opt/mindrenew --no-same-owner
+            docker tag mindrenew-original:anterior mindrenew-original:local
+            cd /opt/mindrenew-digistore && docker compose -f /opt/mindrenew-digistore/compose.yaml up -d --no-build original 2>&1 | tail -4
+            echo "voltou para a imagem anterior e para $B"'
+          echo "::error::o deploy falhou e o servidor voltou para a versão anterior"
+          exit 1
