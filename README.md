@@ -114,13 +114,17 @@ data/uploads/         fotos dos usuários (criada sozinha, fora do git)
 - Telas internas dos três serviços, lembretes e notificações.
 - Termos de uso e política de privacidade.
 
-## Deploy (GitHub Actions)
+## Deploy automático
 
-`.github/workflows/deploy.yml`: todo push e pull request roda os testes. O deploy para o servidor roda pelo botão "Run workflow" (manual) e:
+Tudo que entra na `main` sobe sozinho para o servidor dos info produtos (179.66.159.4). O GitHub não alcança a porta 22 do servidor, então é o servidor que busca: a cada minuto o script `info-autodeploy` (repositório `Lucras22/info-dash`, pasta `deploy/`) vê se a `main` mudou e, se mudou código (`src/`, `web/`, `content/`, `package*.json`, `Dockerfile`):
 
-1. guarda o código atual (`/root/mindrenew-codigo-antes-*.tgz`), a imagem atual (`mindrenew-original:anterior`) e roda o backup do banco;
-2. envia só `src/`, `web/`, `content/`, `package*.json`, `Dockerfile` e `.dockerignore` para `/opt/mindrenew` (não toca em `.env`, `data/` nem em outros apps);
-3. recria só o contêiner `mindrenew-original` e confere a saúde e o endereço público; se falhar, volta sozinho para a imagem e o código anteriores.
+1. baixa o código e roda `npm test` num contêiner descartável: se falhar, **nada é alterado**;
+2. guarda o código atual (`/root/mindrenew-codigo-antes-*.tgz`), a imagem atual (`mindrenew-original:anterior`) e roda o backup do banco;
+3. troca só esses arquivos em `/opt/mindrenew` (nunca o `.env`, o banco nem as fotos) e recria só o contêiner `mindrenew-original`;
+4. espera o contêiner ficar saudável e confere `https://access.appmindrenew.com/api/config`; se algo falhar, **volta sozinho** para a imagem e o código anteriores.
 
-Secrets do repositório: `MR_SSH_KEY`, `MR_HOST` e `MR_KNOWN_HOSTS`. **Pendência:** o firewall do servidor não deixa o GitHub chegar na porta 22 (o deploy da primeira tentativa deu "Connection timed out"), por isso o deploy automático a cada push ainda não está ligado.
+Commit que só muda documentação ou workflow não reinicia o app. Acompanhar: `tail -f /var/log/info-autodeploy.log` no servidor. Mudança de `.env` ou de compose não vai pelo deploy: faça no servidor.
 
+## Medição de uso (painel do time de info)
+
+O `index.html` carrega `https://info.thenorthscales.com/t.js` (`async`: se o painel cair, o app não é afetado). O `app.js` avisa qual tela está aberta e, depois do login, quem é (só o hash SHA-256 do e-mail sai do aparelho). Nada do que a pessoa digita é enviado. O painel é um sistema separado (`Lucras22/info-dash`); a política de privacidade descreve a medição e precisa de revisão jurídica.
