@@ -117,6 +117,7 @@ function applyPreferences() {
 async function refresh() {
   S = await api('state');
   applyPreferences();
+  if (S.account?.email) track('identify', S.account.email);
 }
 
 /** Sessão encerrada ou assinatura sem acesso mudam a tela inteira; devolve true quando já tratou o erro. */
@@ -198,6 +199,9 @@ function shell(active, content, back) {
 }
 
 const $ = (selector) => app.querySelector(selector);
+// Medição de uso do painel do time de info produto (t.js): só a tela aberta, os toques e a rolagem; nunca o que a pessoa digita.
+// Se o medidor não carregou (bloqueador, painel fora do ar), a chamada não faz nada.
+const track = (fn, arg) => { try { (window.itq = window.itq || []).push([fn, arg]); } catch {} };
 const primary = (label, attrs = '', ic = icon.right) => `<button class="btn" type="button" ${attrs}><span>${label}</span>${ic}</button>`;
 const secondary = (label, attrs = '', ic = icon.right) => `<button class="btn secondary" type="button" ${attrs}><span>${label}</span>${ic}</button>`;
 const primaryLink = (label, href, ic = icon.right) => `<a class="btn" href="${href}"><span>${label}</span>${ic}</a>`;
@@ -205,6 +209,7 @@ const primaryLink = (label, href, ic = icon.right) => `<a class="btn" href="${hr
 // ---------- Acesso ----------
 
 function loginScreen(message = '') {
+  track('view', 'login');
   app.innerHTML = `
     <main class="auth">
       <img class="auth-photo" src="img/hero.jpg" alt="A jar of natural honey with ground cinnamon and pink salt on a light countertop">
@@ -243,6 +248,7 @@ function loginScreen(message = '') {
 }
 
 function noAccessScreen() {
+  track('view', 'no-access');
   const sub = S.subscription;
   const text =
     sub.status === 'canceled'
@@ -358,6 +364,7 @@ function readProfile(form) {
 }
 
 function onboardingScreen() {
+  track('view', 'onboarding');
   app.innerHTML = `
     <main class="auth plain">
       <section class="auth-card wide">
@@ -521,6 +528,7 @@ function prepScreen() {
 
 /** Consulta ao guia depois de um preparo concluído. Não grava nada. */
 function stepsScreen(index = 1) {
+  track('view', `steps/${index}`);
   const total = S.recipe.steps.length;
   shell(
     'home',
@@ -1227,6 +1235,8 @@ const ROUTES = {
 function route() {
   const path = location.hash.replace(/^#\/?/, '');
   const day = /^day\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+  // As etapas do preparo são medidas uma a uma dentro de stepsScreen.
+  if (path !== 'steps') track('view', day ? 'day/:date' : ROUTES[path] ? path : 'home');
   if (day) return dayScreen(day[1]);
   (ROUTES[path] || homeScreen)();
 }
