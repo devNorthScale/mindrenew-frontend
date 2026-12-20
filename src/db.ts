@@ -18,6 +18,9 @@ const MIGRATIONS = [
    ALTER TABLE accounts ADD COLUMN avatar TEXT;
    ALTER TABLE checkins ADD COLUMN note TEXT;
    UPDATE accounts SET services_unlock_at = strftime('%Y-%m-%dT%H:%M:%fZ', first_access_at, '+7 days') WHERE first_access_at IS NOT NULL;`,
+  // 2 — Painel de info produtos: sessão de visualização (só leitura) e última vez que a conta usou o app. As tabelas novas vêm do schema.sql.
+  `ALTER TABLE sessions ADD COLUMN preview INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN last_seen_at TEXT;`,
 ];
 
 export function openDb(file: string): Db {

@@ -117,6 +117,8 @@ function applyPreferences() {
 async function refresh() {
   S = await api('state');
   applyPreferences();
+  // A visualização aberta pelo painel só olha as telas e não conta como uso.
+  if (S.preview) window.mrTrack?.off();
 }
 
 /** Sessão encerrada ou assinatura sem acesso mudam a tela inteira; devolve true quando já tratou o erro. */
@@ -205,6 +207,7 @@ const primaryLink = (label, href, ic = icon.right) => `<a class="btn" href="${hr
 // ---------- Acesso ----------
 
 function loginScreen(message = '') {
+  window.mrTrack?.view('login');
   app.innerHTML = `
     <main class="auth">
       <img class="auth-photo" src="img/hero.jpg" alt="A jar of natural honey with ground cinnamon and pink salt on a light countertop">
@@ -243,6 +246,7 @@ function loginScreen(message = '') {
 }
 
 function noAccessScreen() {
+  window.mrTrack?.view('no-access');
   const sub = S.subscription;
   const text =
     sub.status === 'canceled'
@@ -358,6 +362,7 @@ function readProfile(form) {
 }
 
 function onboardingScreen() {
+  window.mrTrack?.view('onboarding');
   app.innerHTML = `
     <main class="auth plain">
       <section class="auth-card wide">
@@ -521,6 +526,7 @@ function prepScreen() {
 
 /** Consulta ao guia depois de um preparo concluído. Não grava nada. */
 function stepsScreen(index = 1) {
+  window.mrTrack?.view(`steps/${index}`);
   const total = S.recipe.steps.length;
   shell(
     'home',
@@ -1227,6 +1233,8 @@ const ROUTES = {
 function route() {
   const path = location.hash.replace(/^#\/?/, '');
   const day = /^day\/(\d{4}-\d{2}-\d{2})$/.exec(path);
+  // As etapas do preparo se medem uma a uma dentro de stepsScreen.
+  if (path !== 'steps') window.mrTrack?.view(day ? 'day/:date' : ROUTES[path] ? path : 'home');
   if (day) return dayScreen(day[1]);
   (ROUTES[path] || homeScreen)();
 }
