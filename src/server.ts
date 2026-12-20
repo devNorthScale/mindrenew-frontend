@@ -1,6 +1,5 @@
 import { buildApp } from './app.ts';
 import { loadConfig, loadRecipe } from './config.ts';
-import { purgeOldEvents } from './analytics.ts';
 import { openDb } from './db.ts';
 import { syncBuyers } from './sendtrace.ts';
 import { seedAccounts } from './service.ts';
@@ -12,16 +11,6 @@ seedAccounts(db, cfg.seedEmails);
 const app = buildApp(cfg, db, loadRecipe());
 await app.listen({ host: cfg.host, port: cfg.port });
 console.log(`MindRenew em http://${cfg.host}:${cfg.port}`);
-console.log(cfg.admin.host ? `Painel de info produtos em ${cfg.admin.host}/admin` : 'Painel de info produtos desligado (falta ADMIN_HOST).');
-// Eventos de uso mais antigos que o prazo de guarda saem uma vez por dia.
-setInterval(() => {
-  try {
-    const n = purgeOldEvents(db, cfg.admin.keepDays, new Date());
-    if (n) console.log(`Medição: ${n} eventos antigos apagados.`);
-  } catch (err) {
-    console.error(`Medição: limpeza falhou (${(err as Error).message}).`);
-  }
-}, 24 * 3_600_000).unref();
 
 // Lista de compradores: busca no SendTrace ao iniciar e depois a cada N minutos. O log não leva e-mails.
 if (cfg.sendtrace.key && !cfg.sendtrace.product) {
