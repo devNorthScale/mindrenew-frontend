@@ -52,8 +52,9 @@ const IMAGE_TYPES: Record<string, string> = { svg: 'image/svg+xml', png: 'image/
 /** Fotos chegam como o corpo da requisição, sem formulário. Só estas rotas aceitam mais que os 64 KB do resto da API. */
 const UPLOAD = { bodyLimit: MAX_IMAGE_BYTES };
 const CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
-  "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  // info.thenorthscales.com: medidor de uso do painel do time de info produto (script e envio dos eventos).
+  "default-src 'self'; script-src 'self' https://info.thenorthscales.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
+  "img-src 'self' data: blob:; connect-src 'self' https://info.thenorthscales.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX = 10;
